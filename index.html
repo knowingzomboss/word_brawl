@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Word Brawl — tiny word, big fight</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+    :root { color-scheme: dark; --ink:#f5f1ff; --muted:#9691ad; --panel:#171623; --line:#302d40; --lime:#d2ff68; --purple:#a68aff; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; background:#100f17; color:var(--ink); font-family:'Space Grotesk',sans-serif; }
+    button, textarea { font:inherit; }
+    .shell { width:min(1120px, calc(100% - 36px)); margin:0 auto; padding:34px 0 50px; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:38px; }
+    .brand { font-size:14px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; display:flex; align-items:center; gap:10px; }
+    .brand-mark { display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:var(--lime); color:#141511; font-size:17px; }
+    .top-note { color:var(--muted); font:11px 'DM Mono',monospace; letter-spacing:.08em; text-transform:uppercase; }
+    .intro { display:grid; grid-template-columns:1fr 330px; gap:48px; align-items:end; margin-bottom:30px; }
+    .eyebrow { color:var(--lime); font:11px 'DM Mono',monospace; letter-spacing:.13em; text-transform:uppercase; margin-bottom:13px; }
+    h1 { font-size:clamp(42px,7vw,76px); line-height:.94; letter-spacing:-.07em; margin:0; max-width:700px; }
+    h1 span { color:var(--purple); }
+    .intro-copy { color:var(--muted); font-size:14px; line-height:1.7; padding-bottom:4px; }
+    .layout { display:grid; grid-template-columns:310px 1fr; gap:16px; }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; }
+    .controls { padding:22px; }
+    .section-label { color:#b9b4ca; font:11px 'DM Mono',monospace; letter-spacing:.1em; text-transform:uppercase; margin-bottom:11px; }
+    textarea { width:100%; min-height:150px; resize:vertical; border:1px solid #373448; border-radius:11px; background:#111019; color:var(--ink); padding:13px; outline:none; font:13px/1.8 'DM Mono',monospace; transition:border .2s; }
+    textarea:focus { border-color:var(--purple); }
+    .hint { color:var(--muted); font-size:11px; margin:8px 0 18px; }
+    .buttons { display:grid; grid-template-columns:1fr 44px; gap:9px; }
+    button { border:0; cursor:pointer; transition:transform .15s, filter .15s, opacity .15s; }
+    button:hover { filter:brightness(1.08); transform:translateY(-1px); }
+    button:active { transform:translateY(0); }
+    button:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+    .primary { border-radius:10px; background:var(--lime); color:#171a10; padding:13px 16px; font-size:13px; font-weight:700; }
+    .icon-button { border:1px solid #373448; border-radius:10px; background:#211f2d; color:var(--ink); font-size:18px; }
+    .sample { width:100%; border:1px solid #373448; background:transparent; color:#bcb7cc; border-radius:9px; padding:10px; margin-top:9px; font-size:11px; }
+    .roster { border-top:1px solid var(--line); margin-top:20px; padding-top:17px; }
+    .roster-head { display:flex; justify-content:space-between; color:var(--muted); font:10px 'DM Mono',monospace; text-transform:uppercase; letter-spacing:.08em; margin-bottom:10px; }
+    .roster-list { display:flex; flex-wrap:wrap; gap:6px; min-height:25px; }
+    .tag { display:inline-flex; gap:6px; align-items:center; padding:5px 8px; border-radius:7px; background:#22202e; color:#ddd9e9; font-size:10px; }
+    .dot { width:7px; height:7px; border-radius:50%; }
+    .arena-panel { overflow:hidden; min-width:0; }
+    .arena-head { display:flex; align-items:center; justify-content:space-between; padding:17px 20px; border-bottom:1px solid var(--line); }
+    .arena-title { font-size:13px; font-weight:600; }
+    .live { color:var(--muted); font:10px 'DM Mono',monospace; display:flex; gap:8px; align-items:center; text-transform:uppercase; }
+    .live-dot { width:7px; height:7px; border-radius:50%; background:#494653; }
+    .live-dot.active { background:var(--lime); box-shadow:0 0 10px #d2ff6880; animation:pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity:.4; } }
+    .canvas-wrap { position:relative; height:410px; background:radial-gradient(ellipse at 50% 40%, #242136 0%, #15141e 68%); }
+    canvas { width:100%; height:100%; display:block; }
+    .empty-state { position:absolute; inset:0; display:grid; place-content:center; text-align:center; pointer-events:none; }
+    .empty-icon { font-size:36px; margin-bottom:12px; filter:grayscale(.3); }
+    .empty-title { font-size:14px; font-weight:600; }
+    .empty-sub { color:var(--muted); font-size:11px; margin-top:6px; }
+    .arena-foot { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); padding:14px 20px; min-height:51px; }
+    .status { color:var(--muted); font:10px 'DM Mono',monospace; }
+    .round { color:#777287; font:10px 'DM Mono',monospace; }
+    .winner { color:var(--lime); font-weight:500; }
+    .error { color:#ff8c9d; font-size:11px; min-height:16px; margin-top:8px; }
+    .fine-print { text-align:center; color:#666276; font:10px 'DM Mono',monospace; margin-top:18px; }
+    @media (max-width:760px) { .intro { grid-template-columns:1fr; gap:16px; } .intro-copy { max-width:500px; } .layout { grid-template-columns:1fr; } .canvas-wrap { height:360px; } header { margin-bottom:26px; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand"><span class="brand-mark">✳</span> Word Brawl</div>
+      <div class="top-note">FOR BYU CS 191 BY JOSEPH CABALLERO USING AI</div>
+    </header>
+    <section class="intro">
+      <div><div class="eyebrow">✦ Enter words</div><h1>The Arena.</h1></div>
+      <div class="intro-copy">Enter the words you want to battle in the arena. They can be nations, the names of your friends or pets, or whatever you want. Only one will survive.</div>
+    </section>
+    <section class="layout">
+      <aside class="panel controls">
+        <div class="section-label">01 / Choose your fighters</div>
+        <textarea id="wordInput" aria-label="Words to turn into fighters" placeholder="muffin&#10;thunder&#10;pickle&#10;moon"></textarea>
+        <div class="hint">One word per line or split them with commas. 2–12 fighters.</div>
+        <div class="buttons"><button class="primary" id="startButton">Start the brawl ↗</button><button class="icon-button" id="resetButton" aria-label="Reset the arena" title="Reset">↺</button></div>
+        <div id="errorMessage" class="error" aria-live="polite"></div>
+        <button class="sample" id="sampleButton">↳ Load a sample lineup</button>
+        <div class="roster"><div class="roster-head"><span>The current lineup</span><span id="countLabel">0 / 12</span></div><div class="roster-list" id="rosterList"><span style="color:#777287;font-size:10px">Your fighters will show up here.</span></div></div>
+      </aside>
+      <section class="panel arena-panel" aria-label="Fight arena">
+        <div class="arena-head"><div class="arena-title">Arena</div><div class="live"><span class="live-dot" id="liveDot"></span><span id="liveLabel">Awaiting fighters</span></div></div>
+        <div class="canvas-wrap" id="canvasWrap"><canvas id="arena"></canvas><div class="empty-state" id="emptyState"><div class="empty-icon">◉</div><div class="empty-title">Ready</div><div class="empty-sub">Add a few words and press start.</div></div></div>
+        <div class="arena-foot"><div class="status" id="statusText">Standing by</div><div class="round" id="roundText">ROUND —</div></div>
+      </section>
+    </section>
+    <div class="fine-print">FOR BYU CS 191 BY JOSEPH CABALLERO USING AI</div>
+  </main>
+  <script>
+    // Find the page elements once so the game can update them later.
+    const input = document.querySelector('#wordInput');
+    const canvas = document.querySelector('#arena');
+    const ctx = canvas.getContext('2d');
+    const emptyState = document.querySelector('#emptyState');
+    const colors = ['#d2ff68', '#a68aff', '#ff8aa5', '#69dbdc', '#ffba68', '#88a9ff', '#f38bff', '#a8e6a1', '#ffd86b', '#ff9270', '#87c8ff', '#d6a5ff'];
+    let fighters = [];
+    let running = false;
+    let animationId = null;
+    let lastTime = 0;
+    let round = 0;
+    let arenaWidth = 0;
+    let arenaHeight = 0;
+
+    // Keep the canvas's drawing size matched to its visible size (and sharp on phones).
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const pixelRatio = window.devicePixelRatio || 1;
+      arenaWidth = rect.width;
+      arenaHeight = rect.height;
+      canvas.width = Math.round(rect.width * pixelRatio);
+      canvas.height = Math.round(rect.height * pixelRatio);
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      draw();
+    }
+
+    // Turn the text into a clean list of distinct fighter names.
+    function getWords() {
+      return input.value.split(/[\n,]+/).map(word => word.trim()).filter(Boolean)
+        .filter((word, index, allWords) => allWords.findIndex(item => item.toLowerCase() === word.toLowerCase()) === index);
+    }
+
+    function showRoster() {
+      const words = getWords();
+      document.querySelector('#countLabel').textContent = `${words.length} / 12`;
+      const roster = document.querySelector('#rosterList');
+      roster.innerHTML = words.length
+        ? words.map((word, index) => `<span class="tag"><i class="dot" style="background:${colors[index % colors.length]}"></i>${escapeText(word)}</span>`).join('')
+        : '<span style="color:#777287;font-size:10px">The fighters will show up here.</span>';
+    }
+
+    // Escape names before putting them in HTML so punctuation stays harmless text.
+    function escapeText(text) {
+      return text.replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]));
+    }
+
+    function startBrawl() {
+      const words = getWords();
+      const error = document.querySelector('#errorMessage');
+      if (words.length < 2 || words.length > 12) {
+        error.textContent = 'Pick between 2 and 12 different words to start.';
+        return;
+      }
+      error.textContent = '';
+      stopLoop();
+      round = 0;
+      fighters = words.map((name, index) => {
+        const radius = Math.max(25, Math.min(37, 46 - name.length * 1.15));
+        const angle = (index / words.length) * Math.PI * 2;
+        return {
+          name, color: colors[index % colors.length], radius, health: 100,
+          x: arenaWidth / 2 + Math.cos(angle) * Math.min(arenaWidth, arenaHeight) * .3,
+          y: arenaHeight / 2 + Math.sin(angle) * Math.min(arenaWidth, arenaHeight) * .3,
+          vx: (Math.random() - .5) * 190, vy: (Math.random() - .5) * 190,
+          hitCooldown: 0, alive: true
+        };
+      });
+      emptyState.style.display = 'none';
+      document.querySelector('#liveDot').classList.add('active');
+      document.querySelector('#liveLabel').textContent = 'Battle in progress';
+      document.querySelector('#statusText').textContent = 'Everybody in the ring!';
+      document.querySelector('#roundText').textContent = 'ROUND 01';
+      running = true;
+      lastTime = 0;
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function stopLoop() {
+      if (animationId !== null) cancelAnimationFrame(animationId);
+      animationId = null;
+      running = false;
+    }
+
+    // Move balls, bounce them off walls, and lower health when they collide.
+    function update(deltaTime) {
+      const step = Math.min(deltaTime, .035);
+      round += deltaTime;
+      for (const ball of fighters) {
+        if (!ball.alive) continue;
+        ball.hitCooldown = Math.max(0, ball.hitCooldown - step);
+        ball.x += ball.vx * step;
+        ball.y += ball.vy * step;
+        if (ball.x < ball.radius || ball.x > arenaWidth - ball.radius) ball.vx *= -1;
+        if (ball.y < ball.radius || ball.y > arenaHeight - ball.radius) ball.vy *= -1;
+        ball.x = Math.max(ball.radius, Math.min(arenaWidth - ball.radius, ball.x));
+        ball.y = Math.max(ball.radius, Math.min(arenaHeight - ball.radius, ball.y));
+      }
+
+      for (let i = 0; i < fighters.length; i++) {
+        for (let j = i + 1; j < fighters.length; j++) {
+          const a = fighters[i], b = fighters[j];
+          if (!a.alive || !b.alive) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const distance = Math.hypot(dx, dy);
+          const minDistance = a.radius + b.radius;
+          if (distance < minDistance) {
+            const angle = Math.atan2(dy, dx);
+            const nx = Math.cos(angle), ny = Math.sin(angle);
+            const overlap = minDistance - distance;
+            a.x -= nx * overlap / 2; a.y -= ny * overlap / 2;
+            b.x += nx * overlap / 2; b.y += ny * overlap / 2;
+            // A small bounce makes the collision feel lively.
+            a.vx -= nx * 35; a.vy -= ny * 35;
+            b.vx += nx * 35; b.vy += ny * 35;
+            if (a.hitCooldown === 0 && b.hitCooldown === 0) {
+              a.health -= 5 + Math.random() * 8;
+              b.health -= 5 + Math.random() * 8;
+              a.hitCooldown = b.hitCooldown = .45;
+              if (a.health <= 0) a.alive = false;
+              if (b.health <= 0) b.alive = false;
+            }
+          }
+        }
+      }
+
+      const survivors = fighters.filter(ball => ball.alive);
+      document.querySelector('#roundText').textContent = `ROUND ${String(Math.floor(round / 4) + 1).padStart(2, '0')}`;
+      if (survivors.length <= 1) {
+        running = false;
+        if (survivors.length === 1) {
+          document.querySelector('#liveLabel').textContent = 'We have a winner';
+          document.querySelector('#statusText').innerHTML = `<span class="winner">${escapeText(survivors[0].name)}</span> takes the crown!`;
+        } else {
+          document.querySelector('#liveLabel').textContent = 'Double knockout';
+          document.querySelector('#statusText').textContent = 'A tie! Every word went down together.';
+        }
+        document.querySelector('#liveDot').classList.remove('active');
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, arenaWidth, arenaHeight);
+      // Draw a subtle dotted ring behind the fighters.
+      ctx.save();
+      ctx.strokeStyle = '#ffffff0c'; ctx.lineWidth = 1; ctx.setLineDash([4, 8]);
+      ctx.beginPath(); ctx.ellipse(arenaWidth / 2, arenaHeight / 2, Math.max(30, arenaWidth * .37), Math.max(30, arenaHeight * .36), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      for (const ball of fighters) {
+        if (!ball.alive) {
+          ctx.globalAlpha = .18;
+          ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); ctx.fillStyle = '#8a8796'; ctx.fill();
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        // Soft shadow + colored ball + word label.
+        ctx.beginPath(); ctx.arc(ball.x, ball.y + 3, ball.radius, 0, Math.PI * 2); ctx.fillStyle = '#00000050'; ctx.fill();
+        ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); ctx.fillStyle = ball.color; ctx.fill();
+        ctx.beginPath(); ctx.arc(ball.x - ball.radius * .28, ball.y - ball.radius * .3, ball.radius * .16, 0, Math.PI * 2); ctx.fillStyle = '#ffffff70'; ctx.fill();
+        ctx.fillStyle = '#191722'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const fontSize = Math.max(9, Math.min(14, 100 / Math.max(6, ball.name.length)));
+        ctx.font = `600 ${fontSize}px "Space Grotesk", sans-serif`;
+        let label = ball.name;
+        while (ctx.measureText(label).width > ball.radius * 1.55 && label.length > 3) label = label.slice(0, -2) + '…';
+        ctx.fillText(label, ball.x, ball.y + 1);
+        // A tiny health strip makes each hit easy to see.
+        ctx.fillStyle = '#171623'; ctx.fillRect(ball.x - 18, ball.y + ball.radius + 6, 36, 3);
+        ctx.fillStyle = ball.health > 35 ? '#d2ff68' : '#ff8aa5';
+        ctx.fillRect(ball.x - 18, ball.y + ball.radius + 6, 36 * Math.max(0, ball.health / 100), 3);
+      }
+    }
+
+    function gameLoop(time) {
+      if (!running) { draw(); return; }
+      const deltaTime = lastTime ? (time - lastTime) / 1000 : 0;
+      lastTime = time;
+      update(deltaTime);
+      draw();
+      if (running) animationId = requestAnimationFrame(gameLoop);
+    }
+
+    document.querySelector('#startButton').addEventListener('click', startBrawl);
+    document.querySelector('#resetButton').addEventListener('click', () => {
+      stopLoop(); fighters = []; round = 0;
+      emptyState.style.display = 'grid';
+      document.querySelector('#liveDot').classList.remove('active');
+      document.querySelector('#liveLabel').textContent = 'Awaiting fighters';
+      document.querySelector('#statusText').textContent = 'Standing by';
+      document.querySelector('#roundText').textContent = 'ROUND —';
+      document.querySelector('#errorMessage').textContent = '';
+      draw();
+    });
+    document.querySelector('#sampleButton').addEventListener('click', () => {
+      input.value = 'muffin\nthunder\npickle\nmoon\nvelociraptor';
+      showRoster();
+    });
+    input.addEventListener('input', showRoster);
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    showRoster();
+  </script>
+</body>
+</html>
