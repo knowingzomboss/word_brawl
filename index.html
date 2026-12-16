@@ -47,7 +47,7 @@
     .live-dot { width:7px; height:7px; border-radius:50%; background:#494653; }
     .live-dot.active { background:var(--lime); box-shadow:0 0 10px #d2ff6880; animation:pulse 1s infinite; }
     @keyframes pulse { 50% { opacity:.4; } }
-    .canvas-wrap { position:relative; height:410px; background:radial-gradient(ellipse at 50% 40%, #242136 0%, #15141e 68%); }
+    .canvas-wrap { position:relative; height:540px; background:radial-gradient(ellipse at 50% 40%, #242136 0%, #15141e 68%); }
     canvas { width:100%; height:100%; display:block; }
     .empty-state { position:absolute; inset:0; display:grid; place-content:center; text-align:center; pointer-events:none; }
     .empty-icon { font-size:36px; margin-bottom:12px; filter:grayscale(.3); }
@@ -55,11 +55,11 @@
     .empty-sub { color:var(--muted); font-size:11px; margin-top:6px; }
     .arena-foot { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); padding:14px 20px; min-height:51px; }
     .status { color:var(--muted); font:10px 'DM Mono',monospace; }
-    .round { color:#777287; font:10px 'DM Mono',monospace; }
+    .timer { color:#777287; font:10px 'DM Mono',monospace; }
     .winner { color:var(--lime); font-weight:500; }
     .error { color:#ff8c9d; font-size:11px; min-height:16px; margin-top:8px; }
     .fine-print { text-align:center; color:#666276; font:10px 'DM Mono',monospace; margin-top:18px; }
-    @media (max-width:760px) { .intro { grid-template-columns:1fr; gap:16px; } .intro-copy { max-width:500px; } .layout { grid-template-columns:1fr; } .canvas-wrap { height:360px; } header { margin-bottom:26px; } }
+    @media (max-width:760px) { .intro { grid-template-columns:1fr; gap:16px; } .intro-copy { max-width:500px; } .layout { grid-template-columns:1fr; } .canvas-wrap { height:460px; } header { margin-bottom:26px; } }
   </style>
 </head>
 <body>
@@ -85,7 +85,7 @@
       <section class="panel arena-panel" aria-label="Fight arena">
         <div class="arena-head"><div class="arena-title">Arena</div><div class="live"><span class="live-dot" id="liveDot"></span><span id="liveLabel">Awaiting fighters</span></div></div>
         <div class="canvas-wrap" id="canvasWrap"><canvas id="arena"></canvas><div class="empty-state" id="emptyState"><div class="empty-icon">◉</div><div class="empty-title">Ready</div><div class="empty-sub">Add a few words and press start.</div></div></div>
-        <div class="arena-foot"><div class="status" id="statusText">Standing by</div><div class="round" id="roundText">ROUND —</div></div>
+        <div class="arena-foot"><div class="status" id="statusText">Standing by</div><div class="timer" id="timerText">TIMER 0.0 s</div></div>
       </section>
     </section>
     <div class="fine-print">FOR BYU CS 191 BY JOSEPH CABALLERO USING AI</div>
@@ -101,7 +101,7 @@
     let running = false;
     let animationId = null;
     let lastTime = 0;
-    let round = 0;
+    let elapsedSeconds = 0;
     let arenaWidth = 0;
     let arenaHeight = 0;
 
@@ -146,15 +146,15 @@
       }
       error.textContent = '';
       stopLoop();
-      round = 0;
+      elapsedSeconds = 0;
       fighters = words.map((name, index) => {
-        const radius = Math.max(25, Math.min(37, 46 - name.length * 1.15));
+        const radius = Math.max(18, Math.min(27, 34 - name.length * .8));
         const angle = (index / words.length) * Math.PI * 2;
         return {
           name, color: colors[index % colors.length], radius, health: 100,
           x: arenaWidth / 2 + Math.cos(angle) * Math.min(arenaWidth, arenaHeight) * .3,
           y: arenaHeight / 2 + Math.sin(angle) * Math.min(arenaWidth, arenaHeight) * .3,
-          vx: (Math.random() - .5) * 190, vy: (Math.random() - .5) * 190,
+          vx: (Math.random() - .5) * 330, vy: (Math.random() - .5) * 330,
           hitCooldown: 0, alive: true
         };
       });
@@ -162,7 +162,7 @@
       document.querySelector('#liveDot').classList.add('active');
       document.querySelector('#liveLabel').textContent = 'Battle in progress';
       document.querySelector('#statusText').textContent = 'Everybody in the ring!';
-      document.querySelector('#roundText').textContent = 'ROUND 01';
+      document.querySelector('#timerText').textContent = 'TIMER 0.0 s';
       running = true;
       lastTime = 0;
       animationId = requestAnimationFrame(gameLoop);
@@ -174,19 +174,42 @@
       running = false;
     }
 
+    // Ease a moving ball back up to its top speed after an impact.
+    function accelerateBall(ball, deltaTime) {
+      const speed = Math.hypot(ball.vx, ball.vy);
+      if (speed === 0) return;
+      const newSpeed = Math.min(285, speed + 110 * deltaTime);
+      ball.vx = (ball.vx / speed) * newSpeed;
+      ball.vy = (ball.vy / speed) * newSpeed;
+    }
+
+    // Reduce speed on impact while keeping the ball pointed in the same direction.
+    function slowBall(ball, amount) {
+      ball.vx *= amount;
+      ball.vy *= amount;
+    }
+
+    // Slowly pull the arena walls inward as the match goes on.
+    function getArenaBounds() {
+      const inset = Math.min(Math.min(arenaWidth, arenaHeight) * .18, elapsedSeconds * Math.min(arenaWidth, arenaHeight) * .0007);
+      return { left: inset, right: arenaWidth - inset, top: inset, bottom: arenaHeight - inset };
+    }
+
     // Move balls, bounce them off walls, and lower health when they collide.
     function update(deltaTime) {
       const step = Math.min(deltaTime, .035);
-      round += deltaTime;
+      elapsedSeconds += deltaTime;
       for (const ball of fighters) {
         if (!ball.alive) continue;
         ball.hitCooldown = Math.max(0, ball.hitCooldown - step);
         ball.x += ball.vx * step;
         ball.y += ball.vy * step;
-        if (ball.x < ball.radius || ball.x > arenaWidth - ball.radius) ball.vx *= -1;
-        if (ball.y < ball.radius || ball.y > arenaHeight - ball.radius) ball.vy *= -1;
-        ball.x = Math.max(ball.radius, Math.min(arenaWidth - ball.radius, ball.x));
-        ball.y = Math.max(ball.radius, Math.min(arenaHeight - ball.radius, ball.y));
+        const bounds = getArenaBounds();
+        if (ball.x < bounds.left + ball.radius || ball.x > bounds.right - ball.radius) ball.vx *= -.88;
+        if (ball.y < bounds.top + ball.radius || ball.y > bounds.bottom - ball.radius) ball.vy *= -.88;
+        ball.x = Math.max(bounds.left + ball.radius, Math.min(bounds.right - ball.radius, ball.x));
+        ball.y = Math.max(bounds.top + ball.radius, Math.min(bounds.bottom - ball.radius, ball.y));
+        accelerateBall(ball, step);
       }
 
       for (let i = 0; i < fighters.length; i++) {
@@ -203,8 +226,10 @@
             a.x -= nx * overlap / 2; a.y -= ny * overlap / 2;
             b.x += nx * overlap / 2; b.y += ny * overlap / 2;
             // A small bounce makes the collision feel lively.
-            a.vx -= nx * 35; a.vy -= ny * 35;
-            b.vx += nx * 35; b.vy += ny * 35;
+            a.vx -= nx * 52; a.vy -= ny * 52;
+            b.vx += nx * 52; b.vy += ny * 52;
+            slowBall(a, .92);
+            slowBall(b, .92);
             if (a.hitCooldown === 0 && b.hitCooldown === 0) {
               a.health -= 5 + Math.random() * 8;
               b.health -= 5 + Math.random() * 8;
@@ -217,7 +242,7 @@
       }
 
       const survivors = fighters.filter(ball => ball.alive);
-      document.querySelector('#roundText').textContent = `ROUND ${String(Math.floor(round / 4) + 1).padStart(2, '0')}`;
+      document.querySelector('#timerText').textContent = `TIMER ${elapsedSeconds.toFixed(1)} s`;
       if (survivors.length <= 1) {
         running = false;
         if (survivors.length === 1) {
@@ -233,10 +258,11 @@
 
     function draw() {
       ctx.clearRect(0, 0, arenaWidth, arenaHeight);
-      // Draw a subtle dotted ring behind the fighters.
+      // Draw the shrinking boundary so it matches the walls the balls bounce off.
+      const bounds = getArenaBounds();
       ctx.save();
-      ctx.strokeStyle = '#ffffff0c'; ctx.lineWidth = 1; ctx.setLineDash([4, 8]);
-      ctx.beginPath(); ctx.ellipse(arenaWidth / 2, arenaHeight / 2, Math.max(30, arenaWidth * .37), Math.max(30, arenaHeight * .36), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffffff1c'; ctx.lineWidth = 1; ctx.setLineDash([4, 8]);
+      ctx.strokeRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
       ctx.restore();
       for (const ball of fighters) {
         if (!ball.alive) {
@@ -273,12 +299,12 @@
 
     document.querySelector('#startButton').addEventListener('click', startBrawl);
     document.querySelector('#resetButton').addEventListener('click', () => {
-      stopLoop(); fighters = []; round = 0;
+      stopLoop(); fighters = []; elapsedSeconds = 0;
       emptyState.style.display = 'grid';
       document.querySelector('#liveDot').classList.remove('active');
       document.querySelector('#liveLabel').textContent = 'Awaiting fighters';
       document.querySelector('#statusText').textContent = 'Standing by';
-      document.querySelector('#roundText').textContent = 'ROUND —';
+      document.querySelector('#timerText').textContent = 'TIMER 0.0 s';
       document.querySelector('#errorMessage').textContent = '';
       draw();
     });
